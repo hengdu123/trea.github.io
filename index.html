@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue重构 - 神秘宝藏探险</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <style>
+        /* 原有的所有CSS样式完全保持不变 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+            margin: 0 auto;
+        }
+        
+        .game-title {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            text-shadow: 0 0 10px #ffd700;
+            color: #ffd700;
+            animation: glow 2s infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { text-shadow: 0 0 10px #ffd700; }
+            to { text-shadow: 0 0 20px #ffd700, 0 0 30px #ff9500; }
+        }
+        
+        .game-area {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .story-box {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #8b4513;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 200px;
+            overflow-y: auto;
+            font-size: 1.2rem;
+            line-height: 1.6;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+        
+        .story-text {
+            margin-bottom: 15px;
+            opacity: 0;
+            animation: fadeIn 1s forwards;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .btn {
+            padding: 12px 25px;
+            background: linear-gradient(to bottom, #8b4513, #5d2906);
+            color: #ffd700;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(to bottom, #9c5d27, #6d3a0e);
+        }
+        
+        .btn:disabled {
+            background: #555;
+            color: #999;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(to bottom, #8b0000, #5d0000);
+        }
+        
+        .btn-danger:hover {
+            background: linear-gradient(to bottom, #9c0000, #6d0000);
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background: #333;
+            border-radius: 5px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background: linear-gradient(to right, #ffd700, #ff9500);
+            width: 0%;
+            transition: width 1s;
+        }
+        
+        .game-status {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+        
+        .character {
+            position: absolute;
+            bottom: 20px;
+            left: 50px;
+            font-size: 3rem;
+            transition: all 1s;
+        }
+        
+        .path-choice {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        
+        .path-btn {
+            flex: 1;
+            max-width: 200px;
+        }
+        
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin: 15px 0;
+        }
+        
+        .step {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #444;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+        
+        .step.active {
+            background: #ff9500;
+            box-shadow: 0 0 10px #ffd700;
+        }
+        
+        .step.completed {
+            background: #4CAF50;
+        }
+        
+        .panorama-view {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .map-container {
+            width: 100%;
+            height: 400px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            border: 3px solid #8b4513;
+            background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="%231a1a2e"/><path d="M0,50 L100,50 M50,0 L50,100" stroke="%23342a5a" stroke-width="1"/></svg>');
+            background-size: 50px 50px;
+        }
+        
+        .location {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 2rem;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+            background: rgba(139, 69, 19, 0.7);
+            border: 3px solid #ffd700;
+            z-index: 10;
+        }
+        
+        .location:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+        }
+        
+        .location.library {
+            top: 20%;
+            left: 20%;
+        }
+        
+        .location.temple {
+            top: 60%;
+            right: 30%;
+        }
+        
+        .location.treasure {
+            bottom: 20%;
+            right: 20%;
+        }
+        
+        .location-label {
+            position: absolute;
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 3px 10px;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            border: 1px solid #ffd700;
+            z-index: 11;
+        }
+        
+        .location-description {
+            margin-top: 10px;
+            text-align: center;
+            font-style: italic;
+            color: #ffd700;
+        }
+        
+        .music-controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+        }
+        
+        .music-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.7);
+            color: #ffd700;
+            border: 2px solid #ffd700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+        }
+        
+        .music-btn:hover {
+            background: rgba(255, 215, 0, 0.2);
+            transform: scale(1.1);
+        }
+        
+        .back-to-map {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+        }
+        
+        .location-view {
+            display: block;
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        
+        .restart-confirm {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .confirm-box {
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid #ffd700;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+        
+        .confirm-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        
+        .music-info {
+            position: fixed;
+            bottom: 70px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 10px;
+            border: 2px solid #ffd700;
+            font-size: 0.9rem;
+            color: #ffd700;
+            z-index: 100;
+        }
+
+        .start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            gap: 30px;
+        }
+
+        .start-title {
+            font-size: 3rem;
+            color: #ffd700;
+            text-shadow: 0 0 20px #ffd700;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .start-btn {
+            padding: 20px 40px;
+            font-size: 1.5rem;
+            background: linear-gradient(45deg, #8b4513, #5d2906);
+            color: #ffd700;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .start-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+        }
+
+        .start-hint {
+            color: #ffd700;
+            font-size: 1.1rem;
+            text-align: center;
+            margin-top: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+        
+        .scene-image-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 20px 0;
+        }
+        
+        .scene-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            border: 3px solid #ffd700;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.8s ease;
+        }
+        
+        .scene-image.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+        
+        .image-caption {
+            margin-top: 10px;
+            font-style: italic;
+            color: #ffd700;
+            text-align: center;
+        }
+        
+        /* 新增的用户管理和排行榜样式 */
+        .user-management-panel, .ranking-panel {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #8b4513;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .user-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .user-form input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #8b4513;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        
+        .user-list, .ranking-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .user-item, .rank-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+        }
+        
+        .user-item.current-user {
+            background: rgba(255, 215, 0, 0.2);
+            border: 1px solid #ffd700;
+        }
+        
+        .rank-item:nth-child(1) {
+            background: linear-gradient(90deg, rgba(255,215,0,0.3), rgba(255,215,0,0.1));
+        }
+        
+        .rank-item:nth-child(2) {
+            background: linear-gradient(90deg, rgba(192,192,192,0.3), rgba(192,192,192,0.1));
+        }
+        
+        .rank-item:nth-child(3) {
+            background: linear-gradient(90deg, rgba(205,127,50,0.3), rgba(205,127,50,0.1));
+        }
+        
+        .user-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .user-actions button {
+            padding: 5px 10px;
+            font-size: 0.8rem;
+        }
+
+        .highlight {
+            color: #ffd700;
+            font-weight: bold;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .game-title {
+                font-size: 2rem;
+            }
+            
+            .btn {
+                padding: 10px 20px;
+                font-size: 1rem;
+            }
+            
+            .path-choice {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .map-container {
+                height: 300px;
+            }
+            
+            .location {
+                width: 60px;
+                height: 60px;
+                font-size: 1.5rem;
+            }
+
+            .start-title {
+                font-size: 2rem;
+            }
+
+            .start-btn {
+                padding: 15px 30px;
+                font-size: 1.2rem;
+            }
+            
+            .scene-image {
+                max-height: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 原有的开始屏幕 -->
+        <div class="start-screen" v-if="!gameStarted">
+            <h1 class="start-title">🌟 神秘宝藏探险 🌟</h1>
+            <button class="start-btn" @click="startGame">开始游戏</button>
+            <div class="start-hint">点击开始按钮启程冒险之旅</div>
+        </div>
+
+        <!-- 原有的游戏界面 -->
+        <div v-else>
+            <!-- 导航标签 - 新增功能 -->
+            <div class="tabs">
+                <div class="tab" :class="{active: activeTab === 'game'}" @click="switchTab('game')">游戏</div>
+                <div class="tab" :class="{active: activeTab === 'users'}" @click="switchTab('users')">用户管理</div>
+                <div class="tab" :class="{active: activeTab === 'ranking'}" @click="switchTab('ranking')">排行榜</div>
+            </div>
+
+            <!-- 原有的游戏内容 -->
+            <div v-if="activeTab === 'game'">
+                <!-- 全景地图视图 -->
+                <div class="container" v-if="currentView === 'map'">
+                    <h1 class="game-title">🗺️ 神秘宝藏探险 - 全景地图 🗺️</h1>
+                    
+                    <div class="panorama-view">
+                        <div class="map-container">
+                            <div class="location library" @click="switchView('library')">
+                                📚
+                                <div class="location-label">古老图书馆</div>
+                            </div>
+                            <div class="location temple" @click="switchView('temple')">
+                                🏛️
+                                <div class="location-label">神秘神庙</div>
+                            </div>
+                            <div class="location treasure" @click="switchView('treasure')">
+                                💎
+                                <div class="location-label">宝藏之地</div>
+                            </div>
+                        </div>
+                        
+                        <div class="location-description">
+                            {{ locationDescription }}
+                        </div>
+                        
+                        <div class="game-status">
+                            <div>当前进度: <span>{{ mapProgress }}%</span></div>
+                            <div>探险状态: <span>{{ mapStatus }}</span></div>
+                            <div>当前分数: <span class="highlight">{{ currentUserScore }}</span></div>
+                        </div>
+                        
+                        <div class="progress-bar">
+                            <div class="progress" :style="{width: mapProgress + '%'}"></div>
+                        </div>
+                        
+                        <div class="controls">
+                            <button class="btn" @click="continueGame">继续上次探险</button>
+                            <button class="btn btn-danger" @click="showRestartConfirm = true">重新开始游戏</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 图书馆视图 -->
+                <div class="container location-view" v-if="currentView === 'library'">
+                    <button class="btn back-to-map" @click="switchView('map')">返回地图</button>
+                    <h1 class="game-title">📚 古老图书馆 📚</h1>
+                    
+                    <div class="game-status">
+                        <div>进度: <span>{{ libraryProgress }}%</span></div>
+                        <div>探险状态: <span>{{ libraryStatus }}</span></div>
+                        <div>当前分数: <span class="highlight">{{ currentUserScore }}</span></div>
+                    </div>
+                    
+                    <div class="progress-bar">
+                        <div class="progress" :style="{width: libraryProgress + '%'}"></div>
+                    </div>
+                    
+                    <div class="step-indicator">
+                        <div class="step" :class="getStepClass('library', 1)">1</div>
+                        <div class="step" :class="getStepClass('library', 2)">2</div>
+                    </div>
+                    
+                    <div class="game-area">
+                        <div class="story-box">
+                            <p class="story-text" v-for="(text, index) in currentStory" :key="index">{{ text }}</p>
+                        </div>
+                        
+                        <div class="scene-image-container" v-if="currentImage">
+                            <img :src="currentImage.src" :alt="currentImage.caption" class="scene-image visible">
+                            <div class="image-caption">{{ currentImage.caption }}</div>
+                        </div>
+                        
+                        <div class="path-choice" v-if="showPathChoice">
+                            <button class="btn path-btn" @click="choosePath('dark')">探索黑暗路径</button>
+                            <button class="btn path-btn" @click="choosePath('light')">探索光明路径</button>
+                        </div>
+                        
+                        <div class="controls">
+                            <button class="btn" @click="startAdventure" v-if="gameState.library.currentStep === 0">寻找线索</button>
+                            <button class="btn" @click="continueAdventure" :disabled="!canContinue">继续探索</button>
+                            <button class="btn" @click="switchView('map')">返回地图</button>
+                            <button class="btn btn-danger" @click="showRestartConfirm = true">重新开始</button>
+                        </div>
+                    </div>
+                    
+                    <div class="character">🧙‍♂️</div>
+                </div>
+                
+                <!-- 神庙视图 -->
+                <div class="container location-view" v-if="currentView === 'temple'">
+                    <button class="btn back-to-map" @click="switchView('map')">返回地图</button>
+                    <h1 class="game-title">🏛️ 神秘神庙 🏛️</h1>
+                    
+                    <div class="game-status">
+                        <div>进度: <span>{{ templeProgress }}%</span></div>
+                        <div>探险状态: <span>{{ templeStatus }}</span></div>
+                        <div>当前分数: <span class="highlight">{{ currentUserScore }}</span></div>
+                    </div>
+                    
+                    <div class="progress-bar">
+                        <div class="progress" :style="{width: templeProgress + '%'}"></div>
+                    </div>
+                    
+                    <div class="step-indicator">
+                        <div class="step" :class="getStepClass('temple', 1)">1</div>
+                        <div class="step" :class="getStepClass('temple', 2)">2</div>
+                        <div class="step" :class="getStepClass('temple', 3)">3</div>
+                    </div>
+                    
+                    <div class="game-area">
+                        <div class="story-box">
+                            <p class="story-text" v-for="(text, index) in currentStory" :key="index">{{ text }}</p>
+                        </div>
+                        
+                        <div class="scene-image-container" v-if="currentImage">
+                            <img :src="currentImage.src" :alt="currentImage.caption" class="scene-image visible">
+                            <div class="image-caption">{{ currentImage.caption }}</div>
+                        </div>
+                        
+                        <div class="path-choice" v-if="showPathChoice">
+                            <button class="btn path-btn" @click="choosePath('dark')">探索黑暗路径</button>
+                            <button class="btn path-btn" @click="choosePath('light')">探索光明路径</button>
+                        </div>
+                        
+                        <div class="controls">
+                            <button class="btn" @click="startAdventure" v-if="gameState.temple.currentStep === 0">进入神庙</button>
+                            <button class="btn" @click="continueAdventure" :disabled="!canContinue">继续探索</button>
+                            <button class="btn" @click="switchView('map')">返回地图</button>
+                            <button class="btn btn-danger" @click="showRestartConfirm = true">重新开始</button>
+                        </div>
+                    </div>
+                    
+                    <div class="character">🧙‍♂️</div>
+                </div>
+                
+                <!-- 宝藏视图 -->
+                <div class="container location-view" v-if="currentView === 'treasure'">
+                    <button class="btn back-to-map" @click="switchView('map')">返回地图</button>
+                    <h1 class="game-title">💎 宝藏之地 💎</h1>
+                    
+                    <div class="game-status">
+                        <div>进度: <span>{{ treasureProgress }}%</span></div>
+                        <div>探险状态: <span>{{ treasureStatus }}</span></div>
+                        <div>当前分数: <span class="highlight">{{ currentUserScore }}</span></div>
+                    </div>
+                    
+                    <div class="progress-bar">
+                        <div class="progress" :style="{width: treasureProgress + '%'}"></div>
+                    </div>
+                    
+                    <div class="step-indicator">
+                        <div class="step" :class="getStepClass('treasure', 1)">1</div>
+                        <div class="step" :class="getStepClass('treasure', 2)">2</div>
+                        <div class="step" :class="getStepClass('treasure', 3)">3</div>
+                    </div>
+                    
+                    <div class="game-area">
+                        <div class="story-box">
+                            <p class="story-text" v-for="(text, index) in currentStory" :key="index">{{ text }}</p>
+                        </div>
+                        
+                        <div class="scene-image-container" v-if="currentImage">
+                            <img :src="currentImage.src" :alt="currentImage.caption" class="scene-image visible">
+                            <div class="image-caption">{{ currentImage.caption }}</div>
+                        </div>
+                        
+                        <div class="controls">
+                            <button class="btn" @click="startAdventure" v-if="gameState.treasure.currentStep === 0">寻找宝藏</button>
+                            <button class="btn" @click="continueAdventure" :disabled="!canContinue">继续探索</button>
+                            <button class="btn" @click="switchView('map')">返回地图</button>
+                            <button class="btn btn-danger" @click="showRestartConfirm = true">重新开始</button>
+                        </div>
+                    </div>
+                    
+                    <div class="character">🧙‍♂️</div>
+                </div>
+                
+                <!-- 重新开始确认对话框 -->
+                <div class="restart-confirm" v-if="showRestartConfirm">
+                    <div class="confirm-box">
+                        <h2 style="color: #ffd700; margin-bottom: 20px;">⚠️ 重新开始游戏</h2>
+                        <p style="margin-bottom: 20px; font-size: 1.1rem;">确定要重新开始游戏吗？这将清除所有进度和已获得的物品！</p>
+                        <div class="confirm-buttons">
+                            <button class="btn btn-danger" @click="restartGame">确定重新开始</button>
+                            <button class="btn" @click="showRestartConfirm = false">取消</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 新增的用户管理页面 -->
+            <div v-if="activeTab === 'users'" class="container">
+                <h1 class="game-title">👥 用户管理</h1>
+                <user-management
+                    :users="users"
+                    :current-user="currentUser"
+                    @add-user="addUser"
+                    @select-user="selectUser"
+                    @delete-user="deleteUser">
+                </user-management>
+            </div>
+
+            <!-- 新增的排行榜页面 -->
+            <div v-if="activeTab === 'ranking'" class="container">
+                <h1 class="game-title">🏆 排行榜</h1>
+                <ranking-list :ranking="ranking"></ranking-list>
+            </div>
+        </div>
+
+        <!-- 音乐控制 -->
+        <div class="music-controls">
+            <button class="music-btn" @click="toggleMusic">{{ musicState.enabled ? '🔊' : '🔇' }}</button>
+            <button class="music-btn" @click="volumeDown">🔉</button>
+            <button class="music-btn" @click="volumeUp">🔊</button>
+        </div>
+
+        <!-- 音乐信息 -->
+        <div class="music-info" v-if="musicInfo.show" :style="{background: musicInfo.background}">
+            {{ musicInfo.text }}
+        </div>
+    </div>
+
+    <script>
+        // 用户管理组件
+        Vue.component('user-management', {
+            props: ['users', 'currentUser'],
+            template: `
+                <div class="user-management-panel">
+                    <div class="user-form">
+                        <input type="text" v-model="newUserName" placeholder="输入用户名" @keyup.enter="addUser">
+                        <button class="btn" @click="addUser">添加用户</button>
+                    </div>
+                    
+                    <div class="user-list">
+                        <div v-for="user in users" 
+                             :key="user.id"
+                             class="user-item"
+                             :class="{ 'current-user': currentUser && currentUser.id === user.id }">
+                            <div>
+                                <strong>{{ user.name }}</strong>
+                                <div>最高分: {{ user.highScore }}</div>
+                                <div>当前分数: {{ user.currentScore }}</div>
+                            </div>
+                            <div class="user-actions">
+                                <button class="btn" @click="$emit('select-user', user)">选择</button>
+                                <button class="btn btn-danger" @click="$emit('delete-user', user.id)">删除</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `,
+            data() {
+                return {
+                    newUserName: ''
+                }
+            },
+            methods: {
+                addUser() {
+                    if (this.newUserName.trim()) {
+                        this.$emit('add-user', this.newUserName.trim());
+                        this.newUserName = '';
+                    }
+                }
+            }
+        });
+
+        // 排行榜组件
+        Vue.component('ranking-list', {
+            props: ['ranking'],
+            template: `
+                <div class="ranking-panel">
+                    <div class="ranking-list">
+                        <div v-for="(user, index) in ranking" :key="user.id" class="rank-item">
+                            <span>第{{ index + 1 }}名: {{ user.name }}</span>
+                            <span style="color: #ffd700; font-weight: bold;">{{ user.highScore }}分</span>
+                        </div>
+                        <div v-if="ranking.length === 0">
+                            <p style="text-align: center; color: #ffd700;">暂无排行榜数据</p>
+                        </div>
+                    </div>
+                </div>
+            `
+        });
+
+        // Vue实例
+        new Vue({
+            el: '#app',
+            data: {
+                // 原有游戏状态
+                gameStarted: false,
+                currentView: 'map',
+                showRestartConfirm: false,
+                
+                // 新增功能状态
+                activeTab: 'game',
+                
+                // 游戏进度数据
+                gameState: {
+                    library: { currentStep: 0, totalSteps: 2 },
+                    temple: { currentStep: 0, totalSteps: 3 },
+                    treasure: { currentStep: 0, totalSteps: 3 },
+                    hasItem: null,
+                    currentPath: null
+                },
+                
+                // 故事内容
+                stories: {
+                    library: {
+                        0: [
+                            '欢迎来到古老图书馆！这里收藏着无数珍贵的古籍和卷轴。',
+                            '空气中弥漫着陈旧纸张和墨水的气味，书架高耸入云...'
+                        ],
+                        1: [
+                            '你在图书馆的书架间仔细搜寻...',
+                            '在一本古老的书籍中，你发现了一张泛黄的地图...',
+                            '地图上标记着神庙的位置，这可能是找到宝藏的关键！'
+                        ],
+                        2: [
+                            '你继续研究地图，发现上面有一些神秘的符号...',
+                            '经过仔细分析，你解读了这些符号的含义...',
+                            '符号指示了通往神庙的秘密路径！'
+                        ]
+                    },
+                    temple: {
+                        0: [
+                            '你来到了神秘的神庙入口，巨大的石柱支撑着宏伟的建筑。',
+                            '神庙深处传来神秘的回声，仿佛在召唤勇敢的探险者...'
+                        ],
+                        1: [
+                            '你进入了神秘的神庙，里面充满了古老的气息...',
+                            '墙壁上刻满了神秘的壁画和文字...',
+                            '你发现壁画上描绘了宝藏的位置和守护者的传说...'
+                        ],
+                        2: [
+                            '你继续深入神庙，发现了两条不同的路径...',
+                            '一条通往黑暗的地下室，另一条通往光明的上层...'
+                        ]
+                    },
+                    treasure: {
+                        0: [
+                            '你终于来到了传说中的宝藏之地！',
+                            '这里充满了神秘的能量，空气中闪烁着金色的光芒...'
+                        ],
+                        1: [
+                            '你来到了宝藏之地，这里充满了神秘的能量...',
+                            '你发现了一个巨大的宝箱，但上面有一个复杂的锁...'
+                        ]
+                    }
+                },
+                
+                // 图片配置
+                images: {
+                    library: {
+                        1: { src: '图书馆.jpg', caption: '在黑暗的角落中寻找线索' },
+                        2: { src: '地图.jpg', caption: '古老地图' }
+                    },
+                    temple: {
+                        1: { src: '古庙.jpg', caption: '神秘的古庙入口' },
+                        2: { src: '分岔路.jpg', caption: '黑暗中的神秘通道' }
+                    }
+                },
+                
+                // 音乐状态
+                musicState: {
+                    enabled: true,
+                    volume: 0.3,
+                    currentMusic: null,
+                    audioContext: null,
+                    oscillator: null,
+                    gainNode: null
+                },
+                
+                musicInfo: {
+                    show: false,
+                    text: '',
+                    background: 'rgba(0, 0, 0, 0.7)'
+                },
+                
+                // 用户管理数据
+                users: [],
+                currentUser: null,
+                nextUserId: 1
+            },
+            computed: {
+                // 计算属性用于显示进度
+                mapProgress() {
+                    const total = (this.gameState.library.currentStep / this.gameState.library.totalSteps + 
+                                  this.gameState.temple.currentStep / this.gameState.temple.totalSteps + 
+                                  this.gameState.treasure.currentStep / this.gameState.treasure.totalSteps) / 3 * 100;
+                    return Math.round(total);
+                },
+                mapStatus() {
+                    if (this.mapProgress >= 100) return '已完成所有探险';
+                    if (this.mapProgress >= 70) return '探险进展顺利';
+                    if (this.mapProgress >= 40) return '探险进行中';
+                    if (this.mapProgress >= 10) return '开始探险';
+                    return '准备开始';
+                },
+                locationDescription() {
+                    if (this.mapProgress >= 100) return '恭喜！你已经完成了所有地点的探险！';
+                    if (this.mapProgress >= 70) return '你已经探索了大部分地点，继续努力！';
+                    if (this.mapProgress >= 40) return '你的探险进展顺利，继续探索更多地点！';
+                    if (this.mapProgress >= 10) return '你已经开始了探险之旅，加油！';
+                    return '点击地图上的地点开始您的探险之旅...';
+                },
+                libraryProgress() {
+                    return Math.round((this.gameState.library.currentStep / this.gameState.library.totalSteps) * 100);
+                },
+                libraryStatus() {
+                    if (this.gameState.library.currentStep === 0) return '准备开始';
+                    if (this.gameState.library.currentStep === this.gameState.library.totalSteps) return '已完成';
+                    return '探索中';
+                },
+                templeProgress() {
+                    return Math.round((this.gameState.temple.currentStep / this.gameState.temple.totalSteps) * 100);
+                },
+                templeStatus() {
+                    if (this.gameState.temple.currentStep === 0) return '准备开始';
+                    if (this.gameState.temple.currentStep === this.gameState.temple.totalSteps) return '已完成';
+                    return '探索中';
+                },
+                treasureProgress() {
+                    return Math.round((this.gameState.treasure.currentStep / this.gameState.treasure.totalSteps) * 100);
+                },
+                treasureStatus() {
+                    if (this.gameState.treasure.currentStep === 0) return '准备开始';
+                    if (this.gameState.treasure.currentStep === this.gameState.treasure.totalSteps) return '已完成';
+                    return '探索中';
+                },
+                canContinue() {
+                    const state = this.gameState[this.currentView];
+                    return state.currentStep > 0 && state.currentStep < state.totalSteps;
+                },
+                currentStory() {
+                    return this.stories[this.currentView]?.[this.gameState[this.currentView].currentStep] || [];
+                },
+                currentImage() {
+                    return this.images[this.currentView]?.[this.gameState[this.currentView].currentStep];
+                },
+                showPathChoice() {
+                    return this.currentView === 'temple' && this.gameState.temple.currentStep === 2;
+                },
+                ranking() {
+                    return [...this.users].sort((a, b) => b.highScore - a.highScore);
+                },
+                currentUserScore() {
+                    return this.currentUser ? this.currentUser.currentScore : 0;
+                }
+            },
+            watch: {
+                currentView(newView) {
+                    this.playBackgroundMusic(newView);
+                },
+                'gameState.library.currentStep': function(newStep) {
+                    if (newStep > 0) {
+                        this.addScore(50 * newStep);
+                    }
+                },
+                'gameState.temple.currentStep': function(newStep) {
+                    if (newStep > 0) {
+                        this.addScore(75 * newStep);
+                    }
+                },
+                'gameState.treasure.currentStep': function(newStep) {
+                    if (newStep > 0) {
+                        this.addScore(100 * newStep);
+                    }
+                }
+            },
+            created() {
+                this.loadUsers();
+                this.loadGameState();
+                this.initAudio();
+            },
+            methods: {
+                // 原有游戏方法
+                startGame() {
+                    this.gameStarted = true;
+                    if (this.users.length === 0) {
+                        this.addUser('默认玩家');
+                    }
+                    this.playBackgroundMusic('map');
+                },
+                switchView(view) {
+                    this.currentView = view;
+                },
+                switchTab(tab) {
+                    this.activeTab = tab;
+                },
+                continueGame() {
+                    // 继续游戏逻辑
+                },
+                restartGame() {
+                    this.gameState = {
+                        library: { currentStep: 0, totalSteps: 2 },
+                        temple: { currentStep: 0, totalSteps: 3 },
+                        treasure: { currentStep: 0, totalSteps: 3 },
+                        hasItem: null,
+                        currentPath: null
+                    };
+                    // 重置用户分数
+                    if (this.currentUser) {
+                        this.currentUser.currentScore = 0;
+                        this.currentUser.highScore = Math.max(this.currentUser.highScore, 0);
+                    }
+                    this.showRestartConfirm = false;
+                    this.currentView = 'map';
+                    this.saveGameState();
+                    this.saveUsers();
+                },
+                getStepClass(location, step) {
+                    const state = this.gameState[location];
+                    if (step < state.currentStep) return 'completed';
+                    if (step === state.currentStep) return 'active';
+                    return '';
+                },
+                startAdventure() {
+                    this.gameState[this.currentView].currentStep = 1;
+                    this.saveGameState();
+                },
+                continueAdventure() {
+                    const state = this.gameState[this.currentView];
+                    if (state.currentStep < state.totalSteps) {
+                        state.currentStep++;
+                        this.saveGameState();
+                    }
+                },
+                choosePath(path) {
+                    this.gameState.currentPath = path;
+                    this.gameState.temple.currentStep = 3;
+                    this.gameState.hasItem = path === 'dark' ? '古老钥匙' : '神秘药水';
+                    this.addScore(200); // 路径选择奖励
+                    this.saveGameState();
+                },
+                
+                // 音乐功能 - 修复版
+                initAudio() {
+                    try {
+                        this.musicState.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                        console.log("音频上下文初始化成功");
+                    } catch (e) {
+                        console.error("音频初始化失败:", e);
+                    }
+                },
+                playBackgroundMusic(location) {
+                    if (!this.musicState.enabled || !this.musicState.audioContext) return;
+                    
+                    // 停止当前音乐
+                    this.stopBackgroundMusic();
+                    
+                    const musicConfig = {
+                        map: { frequency: 110, type: 'sine' },
+                        library: { frequency: 146.83, type: 'triangle' },
+                        temple: { frequency: 87.31, type: 'sawtooth' },
+                        treasure: { frequency: 196, type: 'sine' }
+                    };
+                    
+                    const config = musicConfig[location];
+                    if (!config) return;
+                    
+                    // 创建新的音频节点
+                    this.musicState.oscillator = this.musicState.audioContext.createOscillator();
+                    this.musicState.gainNode = this.musicState.audioContext.createGain();
+                    
+                    this.musicState.oscillator.type = config.type;
+                    this.musicState.oscillator.frequency.setValueAtTime(config.frequency, this.musicState.audioContext.currentTime);
+                    this.musicState.gainNode.gain.setValueAtTime(this.musicState.volume, this.musicState.audioContext.currentTime);
+                    
+                    this.musicState.oscillator.connect(this.musicState.gainNode);
+                    this.musicState.gainNode.connect(this.musicState.audioContext.destination);
+                    
+                    this.musicState.oscillator.start();
+                    
+                    const musicNames = {
+                        map: "神秘地图",
+                        library: "古老图书馆", 
+                        temple: "幽深神庙",
+                        treasure: "宝藏低语"
+                    };
+                    
+                    this.musicState.currentMusic = location;
+                    this.showMusicInfo(`正在播放: ${musicNames[location]}`);
+                },
+                stopBackgroundMusic() {
+                    if (this.musicState.oscillator) {
+                        this.musicState.oscillator.stop();
+                        this.musicState.oscillator = null;
+                    }
+                    if (this.musicState.gainNode) {
+                        this.musicState.gainNode.disconnect();
+                        this.musicState.gainNode = null;
+                    }
+                },
+                toggleMusic() {
+                    this.musicState.enabled = !this.musicState.enabled;
+                    if (this.musicState.enabled) {
+                        this.playBackgroundMusic(this.currentView);
+                        this.showMusicInfo('音乐已开启');
+                    } else {
+                        this.stopBackgroundMusic();
+                        this.showMusicInfo('音乐已关闭');
+                    }
+                },
+                volumeDown() {
+                    this.musicState.volume = Math.max(0, this.musicState.volume - 0.1);
+                    if (this.musicState.gainNode) {
+                        this.musicState.gainNode.gain.setValueAtTime(this.musicState.volume, this.musicState.audioContext.currentTime);
+                    }
+                    this.showMusicInfo(`音量: ${Math.round(this.musicState.volume * 100)}%`, 'rgba(0, 100, 0, 0.7)');
+                },
+                volumeUp() {
+                    this.musicState.volume = Math.min(1, this.musicState.volume + 0.1);
+                    if (this.musicState.gainNode) {
+                        this.musicState.gainNode.gain.setValueAtTime(this.musicState.volume, this.musicState.audioContext.currentTime);
+                    }
+                    this.showMusicInfo(`音量: ${Math.round(this.musicState.volume * 100)}%`, 'rgba(0, 100, 0, 0.7)');
+                },
+                showMusicInfo(text, background = 'rgba(0, 0, 0, 0.7)') {
+                    this.musicInfo.text = text;
+                    this.musicInfo.background = background;
+                    this.musicInfo.show = true;
+                    
+                    setTimeout(() => {
+                        this.musicInfo.show = false;
+                    }, 2000);
+                },
+                
+                // 分数管理
+                addScore(points) {
+                    if (this.currentUser) {
+                        // 确保currentScore是数字类型
+                        if (typeof this.currentUser.currentScore !== 'number') {
+                            this.currentUser.currentScore = 0;
+                        }
+                        this.currentUser.currentScore += points;
+                        // 更新最高分
+                        if (this.currentUser.currentScore > this.currentUser.highScore) {
+                            this.currentUser.highScore = this.currentUser.currentScore;
+                        }
+                        this.saveUsers();
+                    }
+                },
+                
+                // 新增用户管理方法
+                addUser(name) {
+                    const newUser = {
+                        id: this.nextUserId++,
+                        name: name,
+                        highScore: 0,
+                        currentScore: 0  // 确保初始化为数字0
+                    };
+                    this.users.push(newUser);
+                    this.currentUser = newUser;
+                    this.saveUsers();
+                },
+                selectUser(user) {
+                    this.currentUser = user;
+                    // 确保用户分数是数字类型
+                    if (typeof this.currentUser.currentScore !== 'number') {
+                        this.currentUser.currentScore = 0;
+                    }
+                    if (typeof this.currentUser.highScore !== 'number') {
+                        this.currentUser.highScore = 0;
+                    }
+                    // 切换用户时重置游戏状态或加载该用户的进度
+                    this.loadGameState();
+                },
+                deleteUser(userId) {
+                    this.users = this.users.filter(user => user.id !== userId);
+                    if (this.currentUser && this.currentUser.id === userId) {
+                        this.currentUser = this.users.length > 0 ? this.users[0] : null;
+                    }
+                    this.saveUsers();
+                },
+                saveUsers() {
+                    localStorage.setItem('treasureGameUsers', JSON.stringify(this.users));
+                    localStorage.setItem('treasureGameNextUserId', this.nextUserId);
+                },
+                loadUsers() {
+                    const savedUsers = localStorage.getItem('treasureGameUsers');
+                    const savedNextUserId = localStorage.getItem('treasureGameNextUserId');
+                    
+                    if (savedUsers) {
+                        this.users = JSON.parse(savedUsers);
+                        // 确保加载的用户数据中分数是数字类型
+                        this.users.forEach(user => {
+                            if (typeof user.currentScore !== 'number') {
+                                user.currentScore = 0;
+                            }
+                            if (typeof user.highScore !== 'number') {
+                                user.highScore = 0;
+                            }
+                        });
+                    }
+                    if (savedNextUserId) {
+                        this.nextUserId = parseInt(savedNextUserId);
+                    }
+                    if (this.users.length > 0) {
+                        this.currentUser = this.users[0];
+                    }
+                },
+                saveGameState() {
+                    localStorage.setItem('treasureGameState', JSON.stringify(this.gameState));
+                },
+                loadGameState() {
+                    const savedState = localStorage.getItem('treasureGameState');
+                    if (savedState) {
+                        this.gameState = JSON.parse(savedState);
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
